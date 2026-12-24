@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 import { basename, join } from 'path'
 import type { LoaderKind, PackInstance } from '../shared/types'
-import { CURSEFORGE_INSTANCES, PRISM_INSTANCES } from './paths'
+import { curseforgeInstancesDir, prismInstancesDir } from './paths'
 
 function readJson<T>(path: string): T | null {
   try {
@@ -40,10 +40,11 @@ function loaderFromText(text: string): { loader: LoaderKind; version: string } {
 }
 
 function curseInstances(): PackInstance[] {
-  if (!existsSync(CURSEFORGE_INSTANCES)) return []
+  const root = curseforgeInstancesDir()
+  if (!existsSync(root)) return []
   const out: PackInstance[] = []
-  for (const name of readdirSync(CURSEFORGE_INSTANCES)) {
-    const instancePath = join(CURSEFORGE_INSTANCES, name)
+  for (const name of readdirSync(root)) {
+    const instancePath = join(root, name)
     if (!statSync(instancePath).isDirectory()) continue
     const meta = readJson<{
       name?: string
@@ -76,10 +77,11 @@ function prismGamePath(instancePath: string): string {
 }
 
 function prismInstances(): PackInstance[] {
-  if (!existsSync(PRISM_INSTANCES)) return []
+  const root = prismInstancesDir()
+  if (!existsSync(root)) return []
   const out: PackInstance[] = []
-  for (const name of readdirSync(PRISM_INSTANCES)) {
-    const instancePath = join(PRISM_INSTANCES, name)
+  for (const name of readdirSync(root)) {
+    const instancePath = join(root, name)
     if (!statSync(instancePath).isDirectory()) continue
     if (!existsSync(join(instancePath, 'mmc-pack.json'))) continue
     const pack = readJson<{

@@ -1,6 +1,12 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
+import {
+  defaultSettings,
+  defaultWindowState,
+  type AppSettings,
+  type SettingsView
+} from '../shared/settings'
 
 app.setPath('userData', join(app.getPath('appData'), 'packjei'))
 
@@ -22,11 +28,39 @@ import {
   pollCapture,
   search
 } from './session'
+import { defaultCurseforgeInstances, defaultPrismInstances } from './paths'
+import {
+  applyWindowState,
+  flushSettings,
+  loadSettings,
+  persistWindowState,
+  resetLayoutSettings,
+  saveSettings
+} from './settings'
+
+function currentSettingsView(): SettingsView {
+  const defaults = defaultSettings()
+  return {
+    settings: loadSettings(),
+    defaults: {
+      curseforgeInstances: defaultCurseforgeInstances(),
+      prismInstances: defaultPrismInstances(),
+      iconSize: defaults.iconSize,
+      itemsPerPage: defaults.itemsPerPage,
+      autoFitItems: defaults.autoFitItems,
+      layout: { ...defaults.layout },
+      window: defaultWindowState()
+    }
+  }
+}
 
 function createWindow(): BrowserWindow {
+  const settings = loadSettings()
   const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
+    width: settings.window.width,
+    height: settings.window.height,
+    x: settings.window.x ?? undefined,
+    y: settings.window.y ?? undefined,
     minWidth: 1100,
     minHeight: 720,
     backgroundColor: '#0b1017',
@@ -38,6 +72,18 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false
     }
+  })
+
+  if (settings.window.maximized) win.maximize()
+
+  const persist = () => persistWindowState(win)
+  win.on('resize', persist)
+  win.on('move', persist)
+  win.on('maximize', persist)
+  win.on('unmaximize', persist)
+  win.on('close', () => {
+    persistWindowState(win)
+    flushSettings()
   })
 
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -86,6 +132,31 @@ app.whenReady().then(async () => {
   ipcMain.handle('getIcon', (_event, id: string) => getIcon(id))
   ipcMain.handle('startCapture', () => captureCurrent())
   ipcMain.handle('getCaptureStatus', () => pollCapture())
+  ipcMain.handle('getSettings', () => currentSettingsView())
+  ipcMain.handle('saveSettings', (_event, patch: Partial<AppSettings>) => {
+    saveSettings(patch ?? {})
+    return currentSettingsView()
+  })
+  ipcMain.handle('resetLayout', (event) => {
+    const settings = resetLayoutSettings()
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) applyWindowState(win, settings.window)
+    return currentSettingsView()
+  })
+  ipcMain.handle('pickDirectory', async (event, defaultPath?: string) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    const result = win
+      ? await dialog.showOpenDialog(win, {
+          defaultPath: defaultPath || undefined,
+          properties: ['openDirectory']
+        })
+      : await dialog.showOpenDialog({
+          defaultPath: defaultPath || undefined,
+          properties: ['openDirectory']
+        })
+    if (result.canceled || !result.filePaths[0]) return null
+    return result.filePaths[0]
+  })
 
   if (process.env.PACKJEI_OPEN) {
     await openInstance(process.env.PACKJEI_OPEN, false, () => undefined)
@@ -158,6 +229,10 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', () => {
+  flushSettings()
 })
 
 app.on('window-all-closed', () => {

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AppSettings } from '../shared/settings'
 import type { IndexProgress, LookupMode, PackJeiApi } from '../shared/types'
 
 const api: PackJeiApi = {
@@ -16,7 +17,11 @@ const api: PackJeiApi = {
     const listener = (_event: unknown, progress: IndexProgress): void => handler(progress)
     ipcRenderer.on('progress', listener)
     return () => ipcRenderer.removeListener('progress', listener)
-  }
+  },
+  getSettings: () => ipcRenderer.invoke('getSettings'),
+  saveSettings: (patch: Partial<AppSettings>) => ipcRenderer.invoke('saveSettings', patch),
+  resetLayout: () => ipcRenderer.invoke('resetLayout'),
+  pickDirectory: (defaultPath) => ipcRenderer.invoke('pickDirectory', defaultPath)
 }
 
 contextBridge.exposeInMainWorld('packjei', api)

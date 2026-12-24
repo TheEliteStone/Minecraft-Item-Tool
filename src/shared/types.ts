@@ -1,3 +1,5 @@
+import type { AppSettings, SettingsView } from './settings'
+
 export type LoaderKind = 'forge' | 'neoforge' | 'fabric' | 'unknown'
 export type LauncherKind = 'curseforge' | 'prism'
 export type IndexMode = 'none' | 'partial' | 'complete'
@@ -116,4 +118,8 @@ export interface PackJeiApi {
   startCapture: () => Promise<CaptureStatus>
   getCaptureStatus: () => Promise<CaptureStatus>
   onProgress: (handler: (progress: IndexProgress) => void) => () => void
+  getSettings: () => Promise<SettingsView>
+  saveSettings: (patch: Partial<AppSettings>) => Promise<SettingsView>
+  resetLayout: () => Promise<SettingsView>
+  pickDirectory: (defaultPath?: string) => Promise<string | null>
 }
