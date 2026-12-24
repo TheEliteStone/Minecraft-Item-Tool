@@ -1,8 +1,23 @@
 import { homedir } from 'os'
 import { join } from 'path'
+import { loadSettings } from './settings'
 
-export const CURSEFORGE_INSTANCES = join(homedir(), 'curseforge', 'minecraft', 'Instances')
-export const PRISM_INSTANCES = join(homedir(), 'AppData', 'Roaming', 'PrismLauncher', 'instances')
+export function defaultCurseforgeInstances(): string {
+  return join(homedir(), 'curseforge', 'minecraft', 'Instances')
+}
+
+export function defaultPrismInstances(): string {
+  return join(homedir(), 'AppData', 'Roaming', 'PrismLauncher', 'instances')
+}
+
+export function curseforgeInstancesDir(): string {
+  return loadSettings().curseforgeInstances || defaultCurseforgeInstances()
+}
+
+export function prismInstancesDir(): string {
+  return loadSettings().prismInstances || defaultPrismInstances()
+}
+
 export const PRISM_CLIENT_LIBS = join(
   homedir(),
   'AppData',

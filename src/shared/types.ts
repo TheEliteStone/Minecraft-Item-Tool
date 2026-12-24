@@ -1,3 +1,5 @@
+import type { AppSettings, SettingsView } from './settings'
+
 export type LoaderKind = 'forge' | 'neoforge' | 'fabric' | 'unknown'
 export type LauncherKind = 'curseforge' | 'prism'
 export type IndexMode = 'none' | 'partial' | 'complete'
@@ -50,13 +52,37 @@ export interface Ingredient {
   alternatives?: string[]
   chance?: number
   kind?: 'item' | 'fluid'
+  amount?: number
+  tooltip?: string[]
+  notConsumed?: boolean
+  capacity?: number
 }
 
 export interface RecipeSlot {
   role: 'input' | 'output' | 'catalyst'
   x: number
   y: number
+  width?: number
+  height?: number
   ingredient: Ingredient
+  tooltip?: string[]
+  chance?: number
+  notConsumed?: boolean
+  capacity?: number
+  background?: 'standard' | 'output' | 'none'
+}
+
+export interface RecipeText {
+  x: number
+  y: number
+  text: string
+  color?: number
+}
+
+export interface RecipeLayout {
+  width: number
+  height: number
+  texts?: RecipeText[]
 }
 
 export interface RecipeRecord {
@@ -68,6 +94,8 @@ export interface RecipeRecord {
   catalysts: Ingredient[]
   slots: RecipeSlot[]
   extras: Record<string, string | number | boolean>
+  layout?: RecipeLayout
+  info?: string[]
 }
 
 export interface RecipeCategory {
@@ -116,4 +144,8 @@ export interface PackJeiApi {
   startCapture: () => Promise<CaptureStatus>
   getCaptureStatus: () => Promise<CaptureStatus>
   onProgress: (handler: (progress: IndexProgress) => void) => () => void
+  getSettings: () => Promise<SettingsView>
+  saveSettings: (patch: Partial<AppSettings>) => Promise<SettingsView>
+  resetLayout: () => Promise<SettingsView>
+  pickDirectory: (defaultPath?: string) => Promise<string | null>
 }

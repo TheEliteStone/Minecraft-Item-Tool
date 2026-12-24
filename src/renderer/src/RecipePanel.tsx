@@ -1,4 +1,5 @@
-import type { ItemRecord, LookupMode, RecipeQueryResult, RecipeRecord } from '@shared/types'
+import type { ItemRecord, LookupMode, RecipeQueryResult, RecipeRecord, RecipeSlot } from '@shared/types'
+import { isFluidIngredient, slotNotes, usesPixelLayout, voltageTier } from '@shared/recipe'
 import { ItemIcon } from './ItemIcon'
 
 export function RecipePanel(props: {
@@ -87,7 +88,8 @@ function RecipeLayout(props: {
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
 }) {
-  const kind = layoutKind(props.recipe)
+  const pixel = usesPixelLayout(props.recipe)
+  const kind = pixel ? 'captured' : layoutKind(props.recipe)
   const catalysts = [...props.recipe.catalysts.map((entry) => entry.id), ...props.catalysts].filter(
     (id, index, list) => id && list.indexOf(id) === index
   )
@@ -106,15 +108,60 @@ function RecipeLayout(props: {
           </div>
         )}
         <div className="layout-main">
-          {kind === 'crafting' ? <CraftingGrid recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
-          {kind === 'cooking' ? <CookingLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
-          {kind === 'stonecutting' ? <PairLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
-          {kind === 'smithing' ? <SmithingLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
-          {kind === 'inscriber' ? <InscriberLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
-          {kind === 'machine' ? <MachineLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
+          {pixel ? <CapturedLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
+          {!pixel && kind === 'crafting' ? <CraftingGrid recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
+          {!pixel && kind === 'cooking' ? <CookingLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
+          {!pixel && kind === 'stonecutting' ? <PairLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
+          {!pixel && kind === 'smithing' ? <SmithingLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
+          {!pixel && kind === 'inscriber' ? <InscriberLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
+          {!pixel && kind === 'machine' ? <MachineLayout recipe={props.recipe} onHover={props.onHover} onLookup={props.onLookup} /> : null}
         </div>
       </div>
       <RecipeInfo recipe={props.recipe} />
+    </div>
+  )
+}
+
+function CapturedLayout(props: {
+  recipe: RecipeRecord
+  onHover: (item: ItemRecord | null) => void
+  onLookup: (id: string, mode: LookupMode) => void
+}) {
+  const slots = props.recipe.slots.filter((slot) => slot.ingredient?.id)
+  const bounds = layoutBounds(props.recipe, slots)
+  const scale = 2
+  return (
+    <div
+      className="captured-layout"
+      style={{ width: Math.max(116, bounds.width) * scale, height: Math.max(54, bounds.height) * scale }}
+    >
+      {(props.recipe.layout?.texts ?? []).map((entry, index) => (
+        <span
+          key={`${entry.text}-${index}`}
+          className="captured-text"
+          style={{ left: entry.x * scale, top: entry.y * scale, color: cssColor(entry.color) }}
+        >
+          {entry.text}
+        </span>
+      ))}
+      {slots.map((slot, index) => {
+        const width = (slot.width ?? 16) * scale
+        const height = (slot.height ?? 16) * scale
+        return (
+          <div
+            key={`${slot.role}-${slot.x}-${slot.y}-${index}`}
+            className={`captured-slot ${slot.role} ${slot.background ?? (slot.role === 'output' ? 'output' : 'standard')}`}
+            style={{ left: slot.x * scale, top: slot.y * scale, width, height }}
+          >
+            <SlotIcon
+              slot={slot}
+              output={slot.role === 'output'}
+              onHover={props.onHover}
+              onLookup={props.onLookup}
+            />
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -129,13 +176,14 @@ function CraftingGrid(props: {
     const y = Math.floor(i / 3)
     return props.recipe.slots.find((slot) => slot.role === 'input' && slot.x === x && slot.y === y)
   })
-  const output = props.recipe.slots.find((slot) => slot.role === 'output')?.ingredient ?? props.recipe.outputs[0]
+  const outputSlot = props.recipe.slots.find((slot) => slot.role === 'output')
+  const output = outputSlot?.ingredient ?? props.recipe.outputs[0]
   return (
     <div className="craft-grid">
       <div className="grid-n" style={{ gridTemplateColumns: 'repeat(3, 36px)' }}>
         {cells.map((slot, i) =>
           slot ? (
-            <SlotIcon key={i} ingredient={slot.ingredient} onHover={props.onHover} onLookup={props.onLookup} />
+            <SlotIcon key={i} slot={slot} onHover={props.onHover} onLookup={props.onLookup} />
           ) : (
             <div key={i} className="slot empty" />
           )
@@ -143,7 +191,12 @@ function CraftingGrid(props: {
       </div>
       <div className="progress-arrow" aria-hidden="true" />
       {output ? (
-        <SlotIcon ingredient={output} output onHover={props.onHover} onLookup={props.onLookup} />
+        <SlotIcon
+          slot={outputSlot ?? { role: 'output', x: 4, y: 1, ingredient: output }}
+          output
+          onHover={props.onHover}
+          onLookup={props.onLookup}
+        />
       ) : (
         <div className="slot empty output" />
       )}
@@ -156,17 +209,17 @@ function CookingLayout(props: {
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
 }) {
-  const input = props.recipe.inputs[0]
-  const output = props.recipe.outputs[0]
+  const input = props.recipe.slots.find((slot) => slot.role === 'input') ?? fallbackSlot('input', props.recipe.inputs[0])
+  const output = props.recipe.slots.find((slot) => slot.role === 'output') ?? fallbackSlot('output', props.recipe.outputs[0])
   return (
     <div className="cook-grid">
       <div className="cook-left">
-        {input ? <SlotIcon ingredient={input} onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty" />}
+        {input ? <SlotIcon slot={input} onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty" />}
         <div className="flame-meter" title="Fuel" />
         <div className="slot empty fuel" title="Fuel" />
       </div>
       <div className="progress-arrow wide" aria-hidden="true" />
-      {output ? <SlotIcon ingredient={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
+      {output ? <SlotIcon slot={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
     </div>
   )
 }
@@ -176,13 +229,13 @@ function PairLayout(props: {
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
 }) {
-  const input = props.recipe.inputs[0]
-  const output = props.recipe.outputs[0]
+  const input = props.recipe.slots.find((slot) => slot.role === 'input') ?? fallbackSlot('input', props.recipe.inputs[0])
+  const output = props.recipe.slots.find((slot) => slot.role === 'output') ?? fallbackSlot('output', props.recipe.outputs[0])
   return (
     <div className="pair-grid">
-      {input ? <SlotIcon ingredient={input} onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty" />}
+      {input ? <SlotIcon slot={input} onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty" />}
       <div className="progress-arrow" aria-hidden="true" />
-      {output ? <SlotIcon ingredient={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
+      {output ? <SlotIcon slot={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
     </div>
   )
 }
@@ -192,21 +245,23 @@ function SmithingLayout(props: {
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
 }) {
-  const inputs = props.recipe.inputs.slice(0, 3)
-  const output = props.recipe.outputs[0]
+  const inputs = props.recipe.slots.filter((slot) => slot.role === 'input')
+  const fallback = props.recipe.inputs.slice(0, 3).map((ingredient, x) => fallbackSlot('input', ingredient, x)!)
+  const shown = inputs.length ? inputs : fallback
+  const output = props.recipe.slots.find((slot) => slot.role === 'output') ?? fallbackSlot('output', props.recipe.outputs[0])
   return (
     <div className="pair-grid">
       <div className="smith-inputs">
         {Array.from({ length: 3 }, (_, i) =>
-          inputs[i] ? (
-            <SlotIcon key={i} ingredient={inputs[i]} onHover={props.onHover} onLookup={props.onLookup} />
+          shown[i] ? (
+            <SlotIcon key={i} slot={shown[i]} onHover={props.onHover} onLookup={props.onLookup} />
           ) : (
             <div key={i} className="slot empty" />
           )
         )}
       </div>
       <div className="progress-arrow" aria-hidden="true" />
-      {output ? <SlotIcon ingredient={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
+      {output ? <SlotIcon slot={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
     </div>
   )
 }
@@ -216,21 +271,21 @@ function InscriberLayout(props: {
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
 }) {
-  const output = props.recipe.outputs[0]
+  const output = props.recipe.slots.find((slot) => slot.role === 'output') ?? fallbackSlot('output', props.recipe.outputs[0])
   return (
     <div className="inscriber-grid">
       <div className="inscriber-inputs">
         {[0, 1, 2].map((y) => {
           const slot = props.recipe.slots.find((entry) => entry.role === 'input' && entry.y === y)
           return slot ? (
-            <SlotIcon key={y} ingredient={slot.ingredient} onHover={props.onHover} onLookup={props.onLookup} />
+            <SlotIcon key={y} slot={slot} onHover={props.onHover} onLookup={props.onLookup} />
           ) : (
             <div key={y} className="slot empty" title={y === 0 ? 'Top' : y === 1 ? 'Middle' : 'Bottom'} />
           )
         })}
       </div>
       <div className="progress-bar" aria-hidden="true" />
-      {output ? <SlotIcon ingredient={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
+      {output ? <SlotIcon slot={output} output onHover={props.onHover} onLookup={props.onLookup} /> : <div className="slot empty output" />}
     </div>
   )
 }
@@ -240,24 +295,26 @@ function MachineLayout(props: {
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
 }) {
-  const itemsIn = props.recipe.inputs.filter((entry) => entry.kind !== 'fluid' && !entry.id.startsWith('fluid:'))
-  const fluidsIn = props.recipe.inputs.filter((entry) => entry.kind === 'fluid' || entry.id.startsWith('fluid:'))
-  const itemsOut = props.recipe.outputs.filter((entry) => entry.kind !== 'fluid' && !entry.id.startsWith('fluid:'))
-  const fluidsOut = props.recipe.outputs.filter((entry) => entry.kind === 'fluid' || entry.id.startsWith('fluid:'))
+  const inputSlots = slotsOrFallback(props.recipe, 'input')
+  const outputSlots = slotsOrFallback(props.recipe, 'output')
+  const itemsIn = inputSlots.filter((slot) => !isFluidIngredient(slot.ingredient))
+  const fluidsIn = inputSlots.filter((slot) => isFluidIngredient(slot.ingredient))
+  const itemsOut = outputSlots.filter((slot) => !isFluidIngredient(slot.ingredient))
+  const fluidsOut = outputSlots.filter((slot) => isFluidIngredient(slot.ingredient))
   return (
     <div className="machine-grid">
       <div className="machine-side">
         {chunk(itemsIn, 3).map((row, y) => (
           <div key={`in-${y}`} className="slot-row">
-            {row.map((input, i) => (
-              <SlotIcon key={`${input.id}-${i}`} ingredient={input} onHover={props.onHover} onLookup={props.onLookup} />
+            {row.map((slot, i) => (
+              <SlotIcon key={`${slot.ingredient.id}-${i}`} slot={slot} onHover={props.onHover} onLookup={props.onLookup} />
             ))}
           </div>
         ))}
         {fluidsIn.length ? (
           <div className="slot-row">
-            {fluidsIn.map((input, i) => (
-              <SlotIcon key={`${input.id}-f-${i}`} ingredient={input} fluid onHover={props.onHover} onLookup={props.onLookup} />
+            {fluidsIn.map((slot, i) => (
+              <SlotIcon key={`${slot.ingredient.id}-f-${i}`} slot={slot} onHover={props.onHover} onLookup={props.onLookup} />
             ))}
           </div>
         ) : null}
@@ -266,10 +323,10 @@ function MachineLayout(props: {
       <div className="machine-side">
         {chunk(itemsOut, 3).map((row, y) => (
           <div key={`out-${y}`} className="slot-row">
-            {row.map((output, i) => (
+            {row.map((slot, i) => (
               <SlotIcon
-                key={`${output.id}-${i}`}
-                ingredient={output}
+                key={`${slot.ingredient.id}-${i}`}
+                slot={slot}
                 output
                 onHover={props.onHover}
                 onLookup={props.onLookup}
@@ -279,12 +336,11 @@ function MachineLayout(props: {
         ))}
         {fluidsOut.length ? (
           <div className="slot-row">
-            {fluidsOut.map((output, i) => (
+            {fluidsOut.map((slot, i) => (
               <SlotIcon
-                key={`${output.id}-f-${i}`}
-                ingredient={output}
+                key={`${slot.ingredient.id}-f-${i}`}
+                slot={slot}
                 output
-                fluid
                 onHover={props.onHover}
                 onLookup={props.onLookup}
               />
@@ -297,22 +353,41 @@ function MachineLayout(props: {
 }
 
 function RecipeInfo(props: { recipe: RecipeRecord }) {
+  const extras = props.recipe.extras
   const lines: string[] = []
-  const cookTime = Number(props.recipe.extras.cookTime ?? props.recipe.extras.duration ?? 0)
-  const eu = Number(props.recipe.extras.eu ?? 0)
-  const energy = Number(props.recipe.extras.energy ?? 0)
-  const total = Number(props.recipe.extras.totalEu ?? (cookTime && eu ? cookTime * eu : 0))
+  const cookTime = Number(extras.cookTime ?? extras.duration ?? 0)
+  const eu = Number(extras.eu ?? extras.eut ?? 0)
+  const energy = Number(extras.energy ?? 0)
+  const total = Number(extras.totalEu ?? (cookTime && eu ? cookTime * eu : 0))
+  const tier = String(extras.voltageTier ?? extras.tier ?? voltageTier(eu) ?? '')
+  if (tier) lines.push(tier)
+  if (eu) lines.push(`${eu} EU/t`)
   if (total) lines.push(`Total: ${total.toLocaleString()} EU`)
-  if (eu) lines.push(`Usage: ${eu} EU/t`)
   if (energy) lines.push(`Energy: ${energy.toLocaleString()} RF`)
-  if (cookTime) lines.push(eu || energy ? `Duration: ${formatDuration(cookTime)}` : `${Math.max(1, Math.round(cookTime / 20))} seconds`)
-  if (props.recipe.extras.experience) lines.push(`${props.recipe.extras.experience} XP`)
-  if (props.recipe.extras.heat) lines.push(`Heat: ${String(props.recipe.extras.heat)}`)
-  if (props.recipe.extras.mode) lines.push(String(props.recipe.extras.mode))
+  if (cookTime) {
+    const seconds = cookTime / 20
+    lines.push(`Duration: ${cookTime} t (${seconds >= 10 ? Math.round(seconds) : seconds.toFixed(1)} s)`)
+  }
+  if (extras.experience) lines.push(`${extras.experience} XP`)
+  if (extras.heat) lines.push(`Heat: ${String(extras.heat)}`)
+  if (extras.coilTemp || extras.temperature) lines.push(`Coil: ${extras.coilTemp ?? extras.temperature} K`)
+  if (extras.rpm) lines.push(`${extras.rpm} RPM`)
+  if (extras.stress) lines.push(`Stress: ${extras.stress}`)
+  if (extras.speed) lines.push(`Speed: ${extras.speed}`)
+  if (extras.loops) lines.push(`Loops: ${extras.loops}`)
+  if (extras.circuit) lines.push(`Circuit: ${extras.circuit}`)
+  if (extras.cleanroom) lines.push(`Cleanroom: ${String(extras.cleanroom)}`)
+  if (extras.dimension) lines.push(`Dimension: ${String(extras.dimension)}`)
+  if (extras.conditions) lines.push(String(extras.conditions))
+  if (extras.mode) lines.push(String(extras.mode))
+  for (const line of props.recipe.info ?? []) {
+    if (line && !lines.includes(line)) lines.push(line)
+  }
   if (!lines.length) return null
   return (
     <div className="recipe-info">
-      {lines.map((line) => (
+      {tier ? <span className={`voltage-badge tier-${tier.toLowerCase()}`}>{tier}</span> : null}
+      {lines.filter((line) => line !== tier).map((line) => (
         <span key={line}>{line}</span>
       ))}
     </div>
@@ -320,30 +395,38 @@ function RecipeInfo(props: { recipe: RecipeRecord }) {
 }
 
 function SlotIcon(props: {
-  ingredient: { id: string; count: number; alternatives?: string[]; kind?: string; chance?: number }
+  slot: RecipeSlot
   output?: boolean
-  fluid?: boolean
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
 }) {
-  const chance = props.ingredient.chance
+  const ingredient = props.slot.ingredient
+  const fluid = isFluidIngredient(ingredient)
+  const chance = props.slot.chance ?? ingredient.chance
+  const amount = ingredient.amount ?? ingredient.count
   return (
-    <div className={`slot-wrap ${props.output ? 'output' : ''} ${props.fluid ? 'fluid' : ''}`}>
+    <div className={`slot-wrap ${props.output ? 'output' : ''} ${fluid ? 'fluid' : ''}`}>
       <ItemIcon
-        id={props.ingredient.id}
-        count={props.ingredient.count}
-        alternatives={props.ingredient.alternatives}
+        id={ingredient.id}
+        count={fluid ? undefined : ingredient.count}
+        alternatives={ingredient.alternatives}
+        notes={slotNotes(props.slot)}
         onHover={props.onHover}
         onLookup={props.onLookup}
       />
-      {chance != null && chance < 1 ? <em className="chance">{Math.round(chance * 100)}%</em> : null}
+      {fluid ? <em className="mb-badge">{formatAmount(amount)}</em> : null}
+      {fluid ? <span className="fluid-bar" style={{ height: `${fluidFill(props.slot)}%` }} /> : null}
+      {chance != null && chance < 1 ? <em className="chance">{Math.round((chance <= 1 ? chance : chance / 100) * 100)}%</em> : null}
     </div>
   )
 }
 
 function layoutKind(recipe: RecipeRecord): 'crafting' | 'cooking' | 'stonecutting' | 'smithing' | 'inscriber' | 'machine' {
   const category = recipe.category.toLowerCase()
-  if (category.includes('crafting') || category.includes('shaped') || category.includes('shapeless') || category.includes('mechanical_crafting')) {
+  if (
+    (category.includes('crafting') || category.includes('shaped') || category.includes('shapeless')) &&
+    !category.includes('mechanical')
+  ) {
     return 'crafting'
   }
   if (
@@ -360,14 +443,47 @@ function layoutKind(recipe: RecipeRecord): 'crafting' | 'cooking' | 'stonecuttin
   return 'machine'
 }
 
+function layoutBounds(recipe: RecipeRecord, slots: RecipeSlot[]): { width: number; height: number } {
+  const width = recipe.layout?.width ?? Math.max(116, ...slots.map((slot) => slot.x + (slot.width ?? 16) + 4), 0)
+  const height = recipe.layout?.height ?? Math.max(54, ...slots.map((slot) => slot.y + (slot.height ?? 16) + 4), 0)
+  return { width, height }
+}
+
+function slotsOrFallback(recipe: RecipeRecord, role: 'input' | 'output'): RecipeSlot[] {
+  const slots = recipe.slots.filter((slot) => slot.role === role)
+  if (slots.length) return slots
+  const ingredients = role === 'input' ? recipe.inputs : recipe.outputs
+  return ingredients.map((ingredient, i) => ({
+    role,
+    x: role === 'input' ? i % 3 : 4,
+    y: role === 'input' ? Math.floor(i / 3) : i,
+    ingredient
+  }))
+}
+
+function fallbackSlot(role: RecipeSlot['role'], ingredient: RecipeRecord['inputs'][number] | undefined, x = 0): RecipeSlot | null {
+  return ingredient ? { role, x, y: 0, ingredient } : null
+}
+
 function chunk<T>(values: T[], size: number): T[][] {
   const rows: T[][] = []
   for (let i = 0; i < values.length; i += size) rows.push(values.slice(i, i + size))
   return rows.length ? rows : [[]]
 }
 
-function formatDuration(ticks: number): string {
-  if (ticks < 20) return `${ticks} t`
-  const seconds = ticks / 20
-  return seconds >= 10 ? `${Math.round(seconds)} s` : `${seconds.toFixed(1)} s`
+function formatAmount(amount: number): string {
+  if (amount >= 1000 && amount % 1000 === 0) return `${amount / 1000}B`
+  if (amount >= 1000) return `${(amount / 1000).toFixed(1)}B`
+  return `${amount}`
+}
+
+function fluidFill(slot: RecipeSlot): number {
+  const amount = slot.ingredient.amount ?? slot.ingredient.count
+  const capacity = slot.capacity ?? slot.ingredient.capacity ?? Math.max(amount, 1000)
+  return Math.max(12, Math.min(100, Math.round((amount / capacity) * 100)))
+}
+
+function cssColor(color?: number): string | undefined {
+  if (color == null) return undefined
+  return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`
 }

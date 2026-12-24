@@ -21,3 +21,5 @@ npm run dev
 ```
 
 The desktop app targets Windows (CurseForge / Prism paths under the user profile). Indexing a pack may require running the matching exporter mod in-game to produce a recipe dump.
+
+Drag the dividers between Bookmarks, recipes, and Items to resize the panels. Open Settings from the gear button to change icon size, items per page, and instance folders. Layout, window size, and settings are stored in `%APPDATA%\packjei\settings.json`.
