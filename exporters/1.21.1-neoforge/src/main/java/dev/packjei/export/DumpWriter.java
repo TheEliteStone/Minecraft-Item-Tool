@@ -61,6 +61,7 @@ public final class DumpWriter {
             json.add("tags", new JsonArray());
             json.addProperty("kind", "fluid");
             items.add(json);
+            IconRenderer.writeFluid(minecraft, fluid, icons.resolve(safe(id) + ".png"));
         }
 
         Files.writeString(root.resolve("items.json"), GSON.toJson(items), StandardCharsets.UTF_8);
@@ -94,23 +95,14 @@ public final class DumpWriter {
             .toList();
         for (T recipe : list) {
             try {
-                IIngredientSupplier supplier = manager.getRecipeIngredients(category, recipe);
-                JsonObject json = new JsonObject();
-                json.addProperty("id", categoryId + "/" + count);
-                json.addProperty("category", categoryId);
-                json.addProperty("categoryName", categoryName);
-                JsonArray inputs = ingredients(supplier.getIngredients(RecipeIngredientRole.INPUT));
-                JsonArray outputs = ingredients(supplier.getIngredients(RecipeIngredientRole.OUTPUT));
-                JsonArray catalystJson = catalystArray(catalysts);
-                for (var typed : supplier.getIngredients(RecipeIngredientRole.CATALYST)) {
-                    JsonObject ingredient = typedIngredient(typed);
-                    if (ingredient != null) catalystJson.add(ingredient);
-                }
-                json.add("inputs", inputs);
-                json.add("outputs", outputs);
-                json.add("catalysts", catalystJson);
-                json.add("slots", slots(inputs, outputs));
-                json.add("extras", new JsonObject());
+                CollectingLayout layout = new CollectingLayout();
+                category.setRecipe(layout, recipe, EmptyFocusGroup.INSTANCE);
+                layout.captureTooltips();
+                JsonObject extras = RecipeInfoExtractor.extract(recipe);
+                JsonArray info = new JsonArray();
+                RecipeInfoExtractor.infoLines(extras).forEach(info::add);
+                JsonObject captured = DrawCapture.capture(Minecraft.getInstance(), category, recipe, EmptyFocusGroup.INSTANCE, info);
+                JsonObject json = layout.toRecipe(categoryId + "/" + count, categoryId, categoryName, catalysts, extras, captured, info);
                 writer.write(GSON.toJson(json));
                 writer.newLine();
                 count++;
@@ -198,6 +190,12 @@ public final class DumpWriter {
         json.addProperty("id", id);
         json.addProperty("count", count);
         return json;
+    }
+
+    static JsonArray stringArray(List<String> values) {
+        JsonArray array = new JsonArray();
+        for (String value : values) array.add(value);
+        return array;
     }
 
     static JsonArray catalystArray(List<String> catalysts) {

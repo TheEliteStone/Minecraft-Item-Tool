@@ -52,13 +52,37 @@ export interface Ingredient {
   alternatives?: string[]
   chance?: number
   kind?: 'item' | 'fluid'
+  amount?: number
+  tooltip?: string[]
+  notConsumed?: boolean
+  capacity?: number
 }
 
 export interface RecipeSlot {
   role: 'input' | 'output' | 'catalyst'
   x: number
   y: number
+  width?: number
+  height?: number
   ingredient: Ingredient
+  tooltip?: string[]
+  chance?: number
+  notConsumed?: boolean
+  capacity?: number
+  background?: 'standard' | 'output' | 'none'
+}
+
+export interface RecipeText {
+  x: number
+  y: number
+  text: string
+  color?: number
+}
+
+export interface RecipeLayout {
+  width: number
+  height: number
+  texts?: RecipeText[]
 }
 
 export interface RecipeRecord {
@@ -70,6 +94,8 @@ export interface RecipeRecord {
   catalysts: Ingredient[]
   slots: RecipeSlot[]
   extras: Record<string, string | number | boolean>
+  layout?: RecipeLayout
+  info?: string[]
 }
 
 export interface RecipeCategory {

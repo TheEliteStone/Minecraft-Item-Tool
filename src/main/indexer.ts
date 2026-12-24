@@ -529,7 +529,7 @@ function recipe(
   outputs: Ingredient[],
   catalysts: Ingredient[],
   slots: RecipeSlot[],
-  extras: Record<string, string | number | boolean>
+  extras: RecipeRecord['extras']
 ): RecipeRecord {
   return { id, category, categoryName, inputs, outputs, catalysts, slots, extras }
 }
@@ -560,8 +560,8 @@ function collectIngredientValue(value: unknown, tags: Map<string, string[]>, out
   }
 }
 
-function recipeExtras(json: Record<string, unknown>): Record<string, string | number | boolean> {
-  const extras: Record<string, string | number | boolean> = {}
+function recipeExtras(json: Record<string, unknown>): RecipeRecord['extras'] {
+  const extras: RecipeRecord['extras'] = {}
   const duration = json.duration ?? json.time ?? json.processingTime ?? json.cookingtime ?? json.cookingTime
   const eu = json.eu ?? json.EUt ?? json.eut
   const energy = json.energy ?? json.power ?? json.rf

@@ -422,7 +422,7 @@ export default function App() {
       {hover && !settingsOpen && (
         <div className="tooltip" style={{ left: pointer.x + 16, top: pointer.y + 16 }}>
           <div className="tooltip-name">{hover.name}</div>
-          {hover.tooltip.slice(0, 6).map((line) => (
+          {hover.tooltip.slice(0, 10).map((line) => (
             <div key={line} className="tooltip-line">
               {line}
             </div>
