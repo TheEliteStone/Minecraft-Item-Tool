@@ -1,0 +1,35 @@
+{
+  "name": "packjei",
+  "version": "0.1.0",
+  "productName": "Pack Item Viewer",
+  "description": "Desktop item and recipe viewer for Minecraft modpacks",
+  "main": "./out/main/index.js",
+  "author": "packjei",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+  },
+  "dependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-vite": "^6.0.0",
+    "pngjs": "^7.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.17.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5",
+    "@types/sql.js": "^1.16.1",
+    "@types/yauzl": "^3.4.0"
+  }
+}

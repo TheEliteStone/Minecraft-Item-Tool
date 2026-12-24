@@ -1,0 +1,12 @@
+node_modules
+out
+dist
+release
+.cache
+*.log
+.DS_Store
+.tools
+exporters/**/.gradle
+exporters/**/build
+exporters/**/run
+exporters/**/runs

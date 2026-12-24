@@ -1,0 +1,10 @@
+[
+  {
+    "modid": "packjei_export",
+    "name": "PackJEI Export",
+    "description": "Dumps NEI items, icons, and recipes for the PackJEI desktop viewer.",
+    "version": "0.1.0",
+    "mcversion": "1.7.10",
+    "authorList": ["packjei"]
+  }
+]
