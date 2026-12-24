@@ -283,6 +283,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   box-shadow: 0 0 0 2px #000;
   width: min(420px, 100%);
 }
+.layout.jei.captured { width: min(560px, 100%); }
 .layout-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 8px; position: relative; }
 .layout-title { color: #3f3f3f; font-weight: 700; letter-spacing: 0; text-align: center; width: 100%; }
 .shapeless-mark {
@@ -308,9 +309,36 @@ button:disabled { opacity: 0.45; cursor: default; }
   border-color: #373737 #ffffff #ffffff #373737;
   box-shadow: none;
 }
+.captured-layout {
+  position: relative;
+  background: #c6c6c6;
+  image-rendering: pixelated;
+}
+.captured-text {
+  position: absolute;
+  font-size: 12px;
+  line-height: 1.1;
+  color: #3f3f3f;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.captured-slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.captured-slot .slot-wrap, .captured-slot .slot {
+  width: 100%;
+  height: 100%;
+}
+.captured-slot.standard .slot, .captured-slot.output .slot {
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+}
+.captured-slot.output .slot { outline: 1px solid #ffff55; outline-offset: -3px; }
 .slot-wrap { position: relative; }
 .slot-wrap.output .slot { outline: 1px solid #ffff55; outline-offset: -3px; }
-.slot-wrap.fluid .slot { background: #6f6f6f; }
+.slot-wrap.fluid .slot { background: #5d6d7e; overflow: hidden; }
 .slot-wrap .chance {
   position: absolute;
   left: 2px;
@@ -320,6 +348,25 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-weight: 700;
   color: #fff;
   text-shadow: 1px 1px 0 #3f3f3f;
+}
+.slot-wrap .mb-badge {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 1px 1px 0 #3f3f3f;
+  pointer-events: none;
+}
+.slot-wrap .fluid-bar {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  background: rgba(80, 160, 255, 0.35);
+  pointer-events: none;
 }
 .craft-grid, .cook-grid, .pair-grid, .machine-grid, .inscriber-grid, .slot-row, .smith-inputs, .cook-left, .inscriber-inputs, .machine-side {
   display: flex;
@@ -357,6 +404,14 @@ button:disabled { opacity: 0.45; cursor: default; }
   margin-top: 8px;
   color: #3f3f3f;
   font-size: 12px;
+}
+.voltage-badge {
+  align-self: flex-start;
+  border: 1px solid #555;
+  background: #b0b0b0;
+  padding: 0 6px;
+  font-weight: 700;
+  font-size: 11px;
 }
 
 .empty-recipe {

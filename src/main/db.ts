@@ -14,6 +14,7 @@ import type {
   RecipeRecord,
   SearchResult
 } from '../shared/types'
+import { normalizeRecipe } from '../shared/recipe'
 
 let SQL: SqlJsStatic | null = null
 
@@ -145,7 +146,7 @@ export class PackIndex {
            ORDER BY r.id`
         )
       : []
-    const recipes = (matching[0]?.values ?? []).map((row) => JSON.parse(String(row[0])) as RecipeRecord)
+    const recipes = (matching[0]?.values ?? []).map((row) => normalizeRecipe(JSON.parse(String(row[0])) as RecipeRecord))
     const pageCount = Math.max(1, Math.ceil(recipes.length / pageSize))
     const safePage = Math.min(Math.max(0, page), pageCount - 1)
     return {
@@ -287,7 +288,7 @@ export function rebuildCategories(index: PackIndex): void {
   for (const row of rows[0]?.values ?? []) {
     const id = String(row[0])
     const name = String(row[1])
-    const recipe = JSON.parse(String(row[2])) as RecipeRecord
+    const recipe = normalizeRecipe(JSON.parse(String(row[2])) as RecipeRecord)
     const entry = map.get(id) ?? { name, catalysts: new Set<string>() }
     for (const catalyst of recipe.catalysts) entry.catalysts.add(catalyst.id)
     map.set(id, entry)

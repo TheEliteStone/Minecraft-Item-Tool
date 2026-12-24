@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { ItemRecord, PackInstance, RecipeRecord } from '../shared/types'
+import { normalizeRecipe } from '../shared/recipe'
 import { createEmptyIndex, insertItem, insertRecipe, PackIndex, rebuildCategories } from './db'
 
 export interface DumpManifest {
@@ -40,7 +41,7 @@ export async function importDump(instance: PackInstance, dumpPath: string, dbPat
   if (existsSync(recipesPath)) {
     const lines = readFileSync(recipesPath, 'utf8').split(/\r?\n/).filter(Boolean)
     for (const line of lines) {
-      const recipe = JSON.parse(line) as RecipeRecord
+      const recipe = normalizeRecipe(JSON.parse(line) as RecipeRecord)
       insertRecipe(index, recipe)
     }
   }

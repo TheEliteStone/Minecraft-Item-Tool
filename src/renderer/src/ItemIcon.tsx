@@ -8,6 +8,7 @@ export function ItemIcon(props: {
   item?: ItemRecord
   count?: number
   alternatives?: string[]
+  notes?: string[]
   onHover: (item: ItemRecord | null) => void
   onLookup: (id: string, mode: LookupMode) => void
   onBookmark?: (id: string) => void
@@ -43,7 +44,12 @@ export function ItemIcon(props: {
 
   async function hover() {
     const item = props.item && props.item.id === id ? props.item : await window.packjei.getItem(id)
-    props.onHover(item)
+    if (!item) {
+      props.onHover(null)
+      return
+    }
+    const notes = props.notes?.filter(Boolean) ?? []
+    props.onHover(notes.length ? { ...item, tooltip: [...notes, ...item.tooltip] } : item)
   }
 
   return (

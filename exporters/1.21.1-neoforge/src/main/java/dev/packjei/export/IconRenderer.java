@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 
 import java.nio.file.Path;
 
@@ -40,5 +42,38 @@ public final class IconRenderer {
         } catch (Throwable t) {
             PackJeiExportMod.LOGGER.debug("Icon render failed for {}", stack, t);
         }
+    }
+
+    public static void writeFluid(Minecraft minecraft, Fluid fluid, Path path) {
+        try {
+            int color = 0xFF3F76E4;
+            try {
+                color = IClientFluidTypeExtensions.of(fluid).getTintColor() | 0xFF000000;
+            } catch (Throwable ignored) {
+            }
+            NativeImage image = new NativeImage(16, 16, false);
+            int r = (color >> 16) & 0xFF;
+            int g = (color >> 8) & 0xFF;
+            int b = color & 0xFF;
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    int shade = ((x + y) % 4 == 0) ? 18 : 0;
+                    int pixel = 0xFF000000 | (Math.min(255, r + shade) << 16) | (Math.min(255, g + shade) << 8) | Math.min(255, b + shade);
+                    image.setPixelRGBA(x, y, toAbgr(pixel));
+                }
+            }
+            image.writeToFile(path);
+            image.close();
+        } catch (Throwable t) {
+            PackJeiExportMod.LOGGER.debug("Fluid icon render failed for {}", fluid, t);
+        }
+    }
+
+    private static int toAbgr(int argb) {
+        int a = (argb >> 24) & 0xFF;
+        int r = (argb >> 16) & 0xFF;
+        int g = (argb >> 8) & 0xFF;
+        int b = argb & 0xFF;
+        return (a << 24) | (b << 16) | (g << 8) | r;
     }
 }
