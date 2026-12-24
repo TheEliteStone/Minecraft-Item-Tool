@@ -1,0 +1,30 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "packjei_export"
+version = "0.1.0"
+displayName = "PackJEI Export"
+description = "Dumps JEI items, icons, and recipes for the PackJEI desktop viewer."
+
+[[dependencies.packjei_export]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.1,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.packjei_export]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.1.2]"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.packjei_export]]
+modId = "jei"
+type = "optional"
+versionRange = "[29,)"
+ordering = "AFTER"
+side = "CLIENT"

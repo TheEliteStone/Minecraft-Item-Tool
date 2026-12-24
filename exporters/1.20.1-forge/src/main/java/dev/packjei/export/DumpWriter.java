@@ -1,0 +1,153 @@
+package dev.packjei.export;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import mezz.jei.api.recipe.IRecipeManager;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraftforge.fluids.FluidStack;
+
+import java.io.BufferedWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+public final class DumpWriter {
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+
+    private DumpWriter() {}
+
+    public static void dump(Minecraft minecraft, IJeiRuntime runtime) throws Exception {
+        Path root = minecraft.gameDirectory.toPath().resolve("packjei-dump");
+        Path icons = root.resolve("icons");
+        Files.createDirectories(icons);
+
+        List<JsonObject> items = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (ItemStack stack : runtime.getIngredientManager().getAllItemStacks()) {
+            if (stack.isEmpty()) continue;
+            String id = itemId(stack);
+            if (!seen.add(id)) continue;
+            items.add(itemJson(minecraft, stack, id));
+            IconRenderer.writeItem(minecraft, stack, icons.resolve(safe(id) + ".png"));
+        }
+        for (Fluid fluid : BuiltInRegistries.FLUID) {
+            FluidStack stack = new FluidStack(fluid, 1000);
+            if (stack.isEmpty()) continue;
+            String id = "fluid:" + BuiltInRegistries.FLUID.getKey(fluid);
+            if (!seen.add(id)) continue;
+            JsonObject json = new JsonObject();
+            json.addProperty("id", id);
+            json.addProperty("name", stack.getDisplayName().getString());
+            json.addProperty("mod", BuiltInRegistries.FLUID.getKey(fluid).getNamespace());
+            json.add("tooltip", new JsonArray());
+            json.add("tags", new JsonArray());
+            json.addProperty("kind", "fluid");
+            items.add(json);
+        }
+
+        Files.writeString(root.resolve("items.json"), GSON.toJson(items), StandardCharsets.UTF_8);
+
+        IRecipeManager recipes = runtime.getRecipeManager();
+        int recipeCount = 0;
+        try (BufferedWriter writer = Files.newBufferedWriter(root.resolve("recipes.jsonl"), StandardCharsets.UTF_8)) {
+            for (IRecipeCategory<?> category : recipes.createRecipeCategoryLookup().includeHidden().get().toList()) {
+                recipeCount += dumpCategory(writer, recipes, category);
+            }
+        }
+
+        JsonObject manifest = new JsonObject();
+        manifest.addProperty("packName", minecraft.gameDirectory.getName());
+        manifest.addProperty("minecraftVersion", "1.20.1");
+        manifest.addProperty("loader", "forge");
+        manifest.addProperty("itemCount", items.size());
+        manifest.addProperty("recipeCount", recipeCount);
+        manifest.addProperty("dumpedAt", Instant.now().toString());
+        Files.writeString(root.resolve("manifest.json"), GSON.toJson(manifest), StandardCharsets.UTF_8);
+        PackJeiExportMod.LOGGER.info("PackJEI dump wrote {} items and {} recipes", items.size(), recipeCount);
+    }
+
+    private static <T> int dumpCategory(BufferedWriter writer, IRecipeManager manager, IRecipeCategory<T> category) throws Exception {
+        int count = 0;
+        List<T> list = manager.createRecipeLookup(category.getRecipeType()).includeHidden().get().toList();
+        String categoryId = category.getRecipeType().getUid().toString();
+        String categoryName = category.getTitle().getString();
+        List<String> catalysts = manager.createRecipeCatalystLookup(category.getRecipeType()).includeHidden().getItemStack()
+            .map(DumpWriter::itemId)
+            .toList();
+        for (T recipe : list) {
+            try {
+                CollectingLayout layout = new CollectingLayout();
+                category.setRecipe(layout, recipe, EmptyFocusGroup.INSTANCE);
+                JsonObject json = layout.toRecipe(categoryId + "/" + count, categoryId, categoryName, catalysts);
+                writer.write(GSON.toJson(json));
+                writer.newLine();
+                count++;
+            } catch (Throwable t) {
+                PackJeiExportMod.LOGGER.debug("Skipped recipe in {}", categoryId, t);
+            }
+        }
+        return count;
+    }
+
+    private static JsonObject itemJson(Minecraft minecraft, ItemStack stack, String id) {
+        JsonObject json = new JsonObject();
+        json.addProperty("id", id);
+        json.addProperty("name", stack.getHoverName().getString());
+        json.addProperty("mod", BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace());
+        JsonArray tooltip = new JsonArray();
+        try {
+            for (Component line : stack.getTooltipLines(minecraft.player, TooltipFlag.Default.NORMAL)) {
+                tooltip.add(line.getString());
+            }
+        } catch (Throwable ignored) {
+            tooltip.add(id);
+        }
+        json.add("tooltip", tooltip);
+        JsonArray tags = new JsonArray();
+        stack.getTags().forEach(tag -> tags.add(tag.location().toString()));
+        json.add("tags", tags);
+        json.addProperty("kind", "item");
+        return json;
+    }
+
+    static String itemId(ItemStack stack) {
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        if (stack.hasTag()) {
+            id = id + "#" + Integer.toHexString(stack.getTag().hashCode());
+        }
+        return id;
+    }
+
+    static JsonObject ingredient(String id, int count) {
+        JsonObject json = new JsonObject();
+        json.addProperty("id", id);
+        json.addProperty("count", count);
+        return json;
+    }
+
+    static JsonArray catalystArray(List<String> catalysts) {
+        JsonArray array = new JsonArray();
+        for (String id : catalysts) {
+            array.add(ingredient(id, 1));
+        }
+        return array;
+    }
+
+    static String safe(String id) {
+        return id.replaceAll("[^a-zA-Z0-9._-]+", "_");
+    }
+}
